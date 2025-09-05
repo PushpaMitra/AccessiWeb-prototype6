@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>AccessiWeb — Prototype</title>
+  <style>
+    /* ================= Theme Variables ================= */
+    :root {
+      --bg: #ffffff;
+      --fg: #111111;
+      --panel-bg: #0f1724;
+      --panel-fg: #e6eef8;
+      --accent: #06b6d4;
+    }
+
+    /* Dark mode */
+    .aw-dark {
+      --bg: #0b0f17;
+      --fg: #ffffff;
+      --panel-bg: #1a2536;
+      --panel-fg: #ffffff;
+    }
+
+    /* High contrast mode */
+    .aw-high-contrast {
+      --bg: #000000;
+      --fg: #ffff00; /* bright yellow text */
+      --panel-bg: #000000;
+      --panel-fg: #ffff00;
+    }
+
+    /* ================= Base Styles ================= */
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial;
+      line-height: 1.5;
+      margin: 24px;
+      background: var(--bg);
+      color: var(--fg);
+      transition: background 0.3s, color 0.3s;
+    }
+
+    h1 { font-size: 1.6rem; }
+    p { max-width: 70ch; }
+
+    /* Sample content styling */
+    .sample { margin: 16px 0; }
+    .sample img { max-width: 320px; border-radius: 8px; }
+
+    /* Overlay panel */
+    #accessiweb-panel {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      width: 300px;
+      z-index: 2147483647;
+      background: var(--panel-bg);
+      color: var(--panel-fg);
+      padding: 12px;
+      border-radius: 10px;
+      box-shadow: 0 10px 30px rgba(2,6,23,0.6);
+    }
+    #accessiweb-panel h3 {
+      margin: 0 0 8px 0;
+      font-size: 1rem;
+      display: none; /* hide by default */
+    }
+    .aw-dark #accessiweb-panel h3,
+    .aw-high-contrast #accessiweb-panel h3 {
+      display: block; /* show in dark or high contrast */
+    }
+
+    #accessiweb-panel .row { display: flex; gap: 6px; flex-wrap: wrap; }
+    #accessiweb-panel button,
+    #accessiweb-panel select {
+      background: #081226;
+      color: var(--panel-fg);
+      border: 1px solid rgba(255,255,255,0.06);
+      padding: 8px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    #accessiweb-panel button.small { padding: 6px 8px; font-size: 0.9rem; }
+    #accessiweb-out {
+      margin-top: 8px;
+      background: rgba(255,255,255,0.02);
+      padding: 8px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      min-height: 40px;
+      max-height: 160px;
+      overflow: auto;
+    }
+
+    /* Focus reader modal */
+    #aw-focus {
+      position: fixed;
+      inset: 40px;
+      background: rgba(0,0,0,0.7);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 2147483648;
+    }
+    #aw-focus .sheet {
+      background: #fff;
+      color: #111;
+      padding: 22px;
+      max-width: 900px;
+      max-height: 80vh;
+      overflow: auto;
+      border-radius: 8px;
+    }
+    #aw-focus .sheet h2 { margin-top: 0; }
+
+    /* highlight images missing alt */
+    img.aw-missing-alt { outline: 4px dashed #ff6b6b; border-radius: 6px; }
+
+    /* small responsive tweak */
+    @media (max-width:420px) {
+      #accessiweb-panel { width: 92%; left: 4%; right: 4%; bottom: 14px; }
+    }
+  </style>
+</head>
+<body>
+  <h1>AccessiWeb Prototype</h1>
+  <p class="sample">This page demonstrates the AccessiWeb overlay. Try the controls at the bottom-right panel to toggle dark mode, read the page aloud, check missing alt-text, open the focus reader, check an accessibility score, and test multilingual TTS.</p>
+
+  <div class="sample">
+    <h2>Sample article</h2>
+    <article>
+      <p>This paragraph is the main article content. It contains information and a couple of images below — one image intentionally misses alt text to demo the checker.</p>
+      <img src="https://images.unsplash.com/photo-1518791841217-8f162f1e1131?w=800&q=60" alt="A smiling dog lying on grass">
+      <p>Some more text to make the sample a bit longer. Use the focus reader to see just the article content without sidebars or menus.</p>
+      <img src="https://images.unsplash.com/photo-1503023345310-bd7c1de61c7d?w=800&q=60">
+    </article>
+  </div>
+
+  <!-- AccessiWeb overlay panel -->
+  <div id="accessiweb-panel" role="region" aria-label="AccessiWeb tools">
+    <h3>♿ AccessiWeb</h3>
+    <div class="row">
+      <button id="aw-dark" class="small">🌙 Dark</button>
+      <button id="aw-contrast" class="small">⚪ High Contrast</button>
+      <button id="aw-focus-btn" class="small">📖 Focus</button>
+    </div>
+
+    <div style="height:6px"></div>
+
+    <div class="row">
+      <select id="aw-voice" aria-label="Select voice"></select>
+      <button id="aw-read" class="small">🔊 Read</button>
+      <button id="aw-stop" class="small">⏹ Stop</button>
+    </div>
+
+    <div style="height:6px"></div>
+
+    <div class="row">
+      <button id="aw-altcheck" class="small">🖼 Check Alt</button>
+      <button id="aw-generate-alt" class="small">✍ Suggest Alts</button>
+      <button id="aw-score" class="small">✅ Score</button>
+    </div>
+
+    <div id="accessiweb-out">Ready — try a control.</div>
+  </div>
+
+  <!-- Focus Reader modal -->
+  <div id="aw-focus" role="dialog" aria-modal="true">
+    <div class="sheet">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <h2>Focus Reader</h2>
+        <div>
+          <button id="aw-focus-zoom-in" class="small">A+</button>
+          <button id="aw-focus-zoom-out" class="small">A-</button>
+          <button id="aw-focus-close" class="small">✕</button>
+        </div>
+      </div>
+      <div id="aw-focus-content"></div>
+    </div>
+  </div>
+
+  <script>
+    const out = (t) => { document.getElementById('accessiweb-out').innerText = t; };
+
+    // Voice feedback helper
+    function speakFeedback(msg){
+      const u = new SpeechSynthesisUtterance(msg);
+      u.rate = 1;
+      window.speechSynthesis.speak(u);
+    }
+
+    // Dark mode toggle
+    const toggleDark = () => {
+      const isOn = document.documentElement.classList.toggle('aw-dark');
+      out('Dark mode ' + (isOn ? 'ON' : 'OFF'));
+      if(isOn){
+        speakFeedback('Dark mode is on. AccessiWeb label visible.');
+      } else {
+        speakFeedback('Dark mode is off.');
+      }
+    };
+
+    // High contrast toggle
+    const toggleContrast = () => {
+      const isOn = document.documentElement.classList.toggle('aw-high-contrast');
+      out('High contrast ' + (isOn ? 'ON' : 'OFF'));
+      if(isOn){
+        speakFeedback('High contrast is on. AccessiWeb label visible.');
+      } else {
+        speakFeedback('High contrast is off.');
+      }
+    };
+
+    document.getElementById('aw-dark').addEventListener('click', toggleDark);
+    document.getElementById('aw-contrast').addEventListener('click', toggleContrast);
+
+    // Speech voices
+    const voiceSelect = document.getElementById('aw-voice');
+    let voices = [];
+    function populateVoices(){
+      voices = window.speechSynthesis.getVoices();
+      voiceSelect.innerHTML = '';
+      voices.forEach((v,i)=>{
+        const opt = document.createElement('option');
+        opt.value = i;
+        opt.textContent = `${v.name} — ${v.lang}`;
+        voiceSelect.appendChild(opt);
+      });
+      if(voices.length===0){
+        const opt = document.createElement('option'); opt.textContent = 'No voices loaded'; voiceSelect.appendChild(opt);
+      }
+    }
+    populateVoices();
+    window.speechSynthesis.onvoiceschanged = populateVoices;
+
+    function speakPage(){
+      window.speechSynthesis.cancel();
+      const sel = window.getSelection().toString().trim();
+      const text = sel || (document.querySelector('article')? document.querySelector('article').innerText : document.body.innerText);
+      if(!text){ out('No text to read'); return; }
+      const u = new SpeechSynthesisUtterance(text);
+      const idx = parseInt(voiceSelect.value);
+      if(!isNaN(idx) && voices[idx]) u.voice = voices[idx];
+      u.rate = 1;
+      window.speechSynthesis.speak(u);
+      out('Reading…');
+    }
+    document.getElementById('aw-read').addEventListener('click', speakPage);
+    document.getElementById('aw-stop').addEventListener('click', ()=>{ window.speechSynthesis.cancel(); out('Stopped'); });
+
+    // Alt-text checker
+    function findImages(){ return Array.from(document.querySelectorAll('img')); }
+    function checkAltText(){
+      const imgs = findImages();
+      let missing = 0;
+      imgs.forEach(img=>{
+        img.classList.remove('aw-missing-alt');
+        if(!img.hasAttribute('alt') || img.alt.trim()===''){
+          missing++;
+          img.classList.add('aw-missing-alt');
+        }
+      });
+      out(`Images: ${imgs.length} — Missing alt: ${missing}`);
+      return {imgs,missing};
+    }
+    document.getElementById('aw-altcheck').addEventListener('click', checkAltText);
+
+    function generateAltSuggestionForImage(img){
+      const fig = img.closest('figure');
+      if(fig){
+        const cap = fig.querySelector('figcaption'); if(cap && cap.innerText.trim()) return cap.innerText.trim();
+      }
+      if(img.getAttribute('title')) return img.getAttribute('title');
+      if(img.getAttribute('aria-label')) return img.getAttribute('aria-label');
+      try{
+        const url = new URL(img.src);
+        const parts = url.pathname.split('/');
+        const last = parts.pop();
+        const name = last.split('?')[0].replace(/[-_]/g,' ').replace(/\.(jpg|png|jpeg|gif)$/i,'');
+        if(name) return 'Image of ' + name;
+      }catch(e){}
+      return `Image (${img.naturalWidth}×${img.naturalHeight})`;
+    }
+
+    document.getElementById('aw-generate-alt').addEventListener('click', ()=>{
+      const {imgs, missing} = checkAltText();
+      if(missing===0){ out('No missing alt attributes found'); return; }
+      let added = 0;
+      imgs.filter(i=>!i.alt||i.alt.trim()==='').forEach(img=>{
+        const suggestion = generateAltSuggestionForImage(img);
+        const resp = prompt(`Suggested alt for image (${img.src}):`, suggestion);
+        if(resp && resp.trim()){
+          img.alt = resp.trim(); img.classList.remove('aw-missing-alt'); added++;
+        }
+      });
+      out(`Added alt text to ${added} images (you can re-run Check Alt).`);
+    });
+
+    // Accessibility score
+    function luminance([r,g,b]){ const a=[r,g,b].map(v=>{ v/=255; return v<=0.03928? v/12.92 : Math.pow((v+0.055)/1.055,2.4); }); return 0.2126*a[0]+0.7152*a[1]+0.0722*a[2]; }
+    function parseRGB(str){ const m = str.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/); if(!m) return [255,255,255]; return [parseInt(m[1]),parseInt(m[2]),parseInt(m[3])]; }
+
+    function computeScore(){
+      const {imgs, missing} = checkAltText();
+      const headings = document.querySelectorAll('h1,h2,h3,h4').length;
+      const hasH1 = !!document.querySelector('h1');
+      const landmarks = ['main','nav','header','footer'].reduce((acc,s)=> acc + (document.querySelector(s)?1:0), 0);
+      const bodyStyle = getComputedStyle(document.body);
+      const fg = parseRGB(bodyStyle.color||'rgb(0,0,0)');
+      const bg = parseRGB(bodyStyle.backgroundColor||'rgb(255,255,255)');
+      const L1 = luminance(fg), L2 = luminance(bg); const contrast = (Math.max(L1,L2)+0.05)/(Math.min(L1,L2)+0.05);
+      const contrastOK = contrast >= 4.5;
+
+      let score = 100;
+      score -= missing * 10;
+      if(!hasH1) score -= 12;
+      if(headings < 2) score -= 8;
+      if(landmarks < 1) score -= 10;
+      if(!contrastOK) score -= 20;
+      score = Math.max(0, Math.round(score));
+      return {score, missing, headings, hasH1, landmarks, contrast:contrast.toFixed(2), contrastOK};
+    }
+    document.getElementById('aw-score').addEventListener('click', ()=>{
+      const s = computeScore();
+      out(`Accessibility Score: ${s.score}/100
+Missing ALT: ${s.missing}
+Headings (h1-h4): ${s.headings} (has h1: ${s.hasH1})
+Landmarks: ${s.landmarks}
+Body contrast ratio: ${s.contrast} (${s.contrastOK? 'OK':'Low'})`);
+    });
+
+    // Focus reader
+    const focusModal = document.getElementById('aw-focus');
+    const focusContent = document.getElementById('aw-focus-content');
+    const findMain = ()=> document.querySelector('article') || document.querySelector('main') || document.querySelector('[role="main"]') || document.body;
+
+    document.getElementById('aw-focus-btn').addEventListener('click', ()=>{
+      const main = findMain();
+      if(!main){ out('No main content found'); return; }
+      const clone = main.cloneNode(true);
+      clone.querySelectorAll('script,iframe,style').forEach(n=>n.remove());
+      focusContent.innerHTML = '';
+      focusContent.appendChild(clone);
+      focusModal.style.display = 'flex';
+      out('Focus reader opened');
+    });
+    document.getElementById('aw-focus-close').addEventListener('click', ()=>{ focusModal.style.display='none'; out('Focus closed'); });
+    document.getElementById('aw-focus-zoom-in').addEventListener('click', ()=>{ focusContent.style.fontSize = (parseInt(getComputedStyle(focusContent).fontSize||'16')+2) + 'px'; });
+    document.getElementById('aw-focus-zoom-out').addEventListener('click', ()=>{ focusContent.style.fontSize = (parseInt(getComputedStyle(focusContent).fontSize||'16')-2) + 'px'; });
+
+    out('AccessiWeb ready — voices loaded: ' + (voices.length || 0));
+  </script>
+</body>
+</html>
